@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional BD OMR Generator</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- GLOBAL FIX --- */
+        * { box-sizing: border-box; }
+
+        :root {
+            --omr-color: #d32f2f;
+            --omr-light: rgba(211, 47, 47, 0.2);
+            --omr-super-light: rgba(211, 47, 47, 0.07);
+            --settings-primary: #2196F3;
+            --settings-bg: #f5f5f5;
+        }
+
+        body {
+            font-family: 'Times New Roman', 'Noto Serif Bengali', serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        /* --- CONTROLS --- */
+        .controls {
+            flex: 0 0 350px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 20px; 
+            height: fit-content;
+            max-height: 95vh;
+            overflow-y: auto;
+            font-family: 'Times New Roman', 'Noto Serif Bengali', serif; 
+            color: #333;
+            z-index: 100;
+        }
+
+        .controls h2 { margin-top: 0; color: #333; font-size: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px;}
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; font-size: 13px;}
+        
+        /* Zoom Controls */
+        .zoom-controls { display: flex; gap: 10px; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+        .btn-zoom { flex: 1; padding: 5px; cursor: pointer; background: #607d8b; color: white; border: none; border-radius: 4px; font-weight: bold; font-family: inherit; }
+        .btn-zoom:hover { background: #546e7a; }
+
+        /* Color Palette */
+        .color-palette { display: flex; gap: 8px; flex-wrap: wrap; }
+        .color-circle {
+            width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+            border: 2px solid transparent; transition: 0.2s;
+        }
+        .color-circle.active { border-color: #333; transform: scale(1.1); }
+
+        .form-group input[type="text"], 
+        .form-group input[type="number"], 
+        .form-group select {
+            width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;
+            font-family: inherit;
+        }
+
+        /* Identification Toggles */
+        .id-toggle-container {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+            background: #f9f9f9; padding: 10px; border-radius: 4px; border: 1px solid #ddd;
+        }
+        .id-toggle {
+            padding: 5px 12px; background: #eee; border: 1px solid #ccc;
+            border-radius: 20px; font-size: 12px; cursor: pointer; transition: 0.2s;
+            color: #333;
+            font-family: inherit;
+        }
+        .id-toggle.active { background: var(--settings-primary); color: white; border-color: var(--settings-primary); }
+
+        /* Editor Styles */
+        .editor-container { border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+        .editor-toolbar { padding: 5px; background: #eee; border-bottom: 1px solid #ccc; display: flex; gap: 3px; }
+        .editor-toolbar button { background: white; border: 1px solid #aaa; cursor: pointer; padding: 3px 8px; border-radius: 3px; font-weight: bold; }
+        .editor-content { min-height: 60px; padding: 8px; outline: none; font-size: 13px; font-family: inherit; }
+
+        /* Managers */
+        .manager-box { background: var(--settings-bg); border: 1px solid #ddd; padding: 10px; border-radius: 5px; margin-bottom: 15px; }
+        .input-row { display: flex; gap: 5px; margin-bottom: 5px; align-items: center; }
+        .input-row input { height: 30px; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
+        .input-row input[type="text"] { flex: 1; min-width: 0; width: auto; }
+        .btn-add { 
+            background: #FF9800; color: white; border: none; padding: 0; 
+            border-radius: 4px; cursor: pointer; width: 30px; height: 30px; 
+            font-weight: bold; font-family: inherit; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 18px;
+        }
+
+        .btn-save { background: var(--settings-primary); color: white; border: none; border-radius: 4px; padding: 8px; font-weight: bold; cursor: pointer; flex: 1; font-family: inherit; }
+        .btn-load { background: #4CAF50; color: white; border: none; border-radius: 4px; padding: 8px; font-weight: bold; cursor: pointer; flex: 1; font-family: inherit; }
+        .btn-del  { background: #f44336; color: white; border: none; border-radius: 4px; padding: 8px; font-weight: bold; cursor: pointer; font-family: inherit; }
+
+        .layout-controls { display: flex; gap: 5px; margin-top: 5px; }
+        
+        .item-list { list-style: none; padding: 0; margin: 10px 0 0 0; font-size: 12px; }
+        .item-list li { display: flex; justify-content: space-between; padding: 6px; background: white; border-bottom: 1px solid #eee; align-items: center; }
+        
+        /* Buttons for list items */
+        .btn-group { display: flex; gap: 3px; }
+        .btn-remove { color: white; background: #e53935; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 10px; font-family: inherit; }
+        .btn-edit { color: white; background: #2196F3; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 10px; font-family: inherit; }
+        .btn-move { color: #333; background: #ddd; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 10px; font-weight: bold; font-family: inherit; }
+        .btn-move:hover { background: #ccc; }
+
+        button.main-btn { width: 100%; padding: 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; font-weight: bold; font-family: inherit; }
+        #printBtn { background-color: #4CAF50; color: white; }
+
+        /* --- SHEET WRAPPER FOR ZOOM --- */
+        .sheet-wrapper {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            overflow: auto; 
+            height: 95vh;
+        }
+
+        /* --- OMR SHEET --- */
+        .sheet-container {
+            background: white; width: 210mm; min-height: 297mm; 
+            padding: 10mm 10mm 15mm 10mm; 
+            box-shadow: 0 0 15px rgba(0,0,0,0.1); 
+            position: relative;
+            display: flex; flex-direction: column; color: var(--omr-color);
+            flex-shrink: 0;
+            transform-origin: top center;
+            transition: transform 0.2s ease;
+            margin-bottom: 50px;
+        }
+
+        .omr-anchor { position: absolute; }
+        .scan-bar-top { top: 5mm; left: 10mm; right: 10mm; height: 3mm; background: repeating-linear-gradient(to right, var(--omr-color), var(--omr-color) 4mm, transparent 4mm, transparent 6mm); }
+        .scan-bar-bottom { bottom: 5mm; left: 10mm; right: 10mm; height: 3mm; background: repeating-linear-gradient(to right, var(--omr-color), var(--omr-color) 4mm, transparent 4mm, transparent 6mm); }
+        .scan-bar-left { top: 10mm; bottom: 10mm; left: 5mm; width: 3mm; background: repeating-linear-gradient(to bottom, var(--omr-color), var(--omr-color) 4mm, transparent 4mm, transparent 6mm); }
+        .scan-bar-right { top: 10mm; bottom: 10mm; right: 5mm; width: 3mm; background: repeating-linear-gradient(to bottom, var(--omr-color), var(--omr-color) 4mm, transparent 4mm, transparent 6mm); }
+        .corner-sq { width: 8mm; height: 8mm; background: var(--omr-color); position: absolute; z-index: 999; }
+        .c-tl { top: 5mm; left: 5mm; } .c-tr { top: 5mm; right: 5mm; }
+        .c-bl { bottom: 5mm; left: 5mm; } .c-br { bottom: 5mm; right: 5mm; }
+
+        .omr-header {
+            border-bottom: 2px solid var(--omr-color); padding-bottom: 10px; margin-bottom: 15px;
+            position: relative; width: 100%; min-height: 90px;
+            display: flex; justify-content: center; align-items: center;
+        }
+        
+        .logo-area { position: absolute; left: 0; top: 0; width: 80px; height: 80px; display: flex; align-items: center; }
+        .logo-area img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        
+        .total-marks-box {
+            position: absolute;
+            right: 10px; 
+            top: 10px;   
+            width: 75px;
+            height: 75px;
+            border: 2px solid var(--omr-color);
+            border-radius: 4px;
+            background: white;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .tm-label { font-size: 10px; font-weight: bold; margin-bottom: 5px; text-align: center; line-height: 1.2; color: var(--omr-color); font-family: 'Noto Serif Bengali', serif; }
+        .tm-score-area { width: 50px; height: 35px; border: 1px dashed var(--omr-color); }
+
+        .header-text { text-align: center; width: 100%; }
+        .header-text h1 { margin: 0; font-size: 24px; text-transform: uppercase; line-height: 1.1; color: var(--omr-color); }
+        .header-text .subtitle-area { margin: 8px 0 5px 0; font-size: 14px; line-height: 1.4; color: var(--omr-color); } 
+        .header-text h3 { margin: 5px 0; font-size: 12px; background: var(--omr-color); color: white; display: inline-block; padding: 4px 12px; border-radius: 15px; -webkit-print-color-adjust: exact !important; }
+
+        .student-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 30px; margin-bottom: 15px; padding: 10px; border: 1px solid var(--omr-color); border-radius: 4px; }
+        .info-field { display: flex; align-items: flex-end; font-size: 13px; color: var(--omr-color); }
+        .info-label { font-weight: bold; margin-right: 5px; white-space: nowrap; font-family: 'Noto Serif Bengali', serif; }
+        .info-line { border-bottom: 1px dotted var(--omr-color); flex-grow: 1; height: 16px; }
+
+        .middle-section { display: flex; justify-content: space-between; gap: 15px; border-bottom: 2px dashed var(--omr-color); padding-bottom: 10px; margin-bottom: 20px; align-items: stretch; flex-wrap: wrap; }
+        
+        .instructions-box { 
+            flex: 1; 
+            max-width: 50%;
+            min-width: 200px; 
+            border: 1px solid var(--omr-color); 
+            padding: 5px; 
+            background: white; 
+            font-family: 'Noto Serif Bengali', serif; 
+            font-size: 11px; 
+            overflow: hidden; 
+            color: var(--omr-color); 
+        }
+        
+        .instr-header { background: var(--omr-color); color: white; padding: 2px 8px; font-weight: bold; font-size: 10px; margin-bottom: 5px; display: inline-block; -webkit-print-color-adjust: exact !important; }
+
+        .identification-section { flex: 0 0 auto; display: flex; gap: 2px; justify-content: flex-end; align-items: flex-start; max-width: 100%; overflow: visible; }
+        
+        .id-stack-col { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+
+        .id-block { border: 1px solid var(--omr-color); padding: 2px; text-align: center; color: var(--omr-color); }
+        .id-title { font-weight: bold; font-size: 10px; margin-bottom: 5px; background: var(--omr-color); color: white; padding: 2px; font-family: 'Noto Serif Bengali', serif; -webkit-print-color-adjust: exact !important; }
+        .bubble-grid-col { display: flex; gap: 2px; justify-content: center; }
+        
+        .bubble-column { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;
+            gap: 1px; 
+        }
+        
+        .bubble-column .bubble { margin-bottom: 0 !important; }
+
+        /* Box input for writing number */
+        .box-input { width: 16px; height: 16px; border: 1px solid var(--omr-color); margin-bottom: 3px; text-align: center; font-size: 11px; background: white; color: var(--omr-color); }
+
+        /* Container for Mobile Prefix + Grid */
+        .mobile-container { display: flex; align-items: flex-end; }
+        .mobile-prefix { font-weight: bold; padding-bottom: 5px; margin-right: 3px; font-size: 12px; color: var(--omr-color); }
+
+        .questions-container { 
+            display: flex; 
+            width: 100%; 
+            align-items: flex-start; 
+            align-content: stretch; 
+            justify-content: center; 
+            flex-wrap: nowrap; 
+            flex-grow: 1; 
+            gap: 5px; 
+        }
+
+        .subject-block { 
+            border-right: 1px dashed var(--omr-color); 
+            padding-right: 5px; 
+            flex: 0 1 auto; 
+            color: var(--omr-color);
+            display: flex;
+            flex-direction: column; 
+        }
+        
+        .subject-block > div:last-child { flex-grow: 1; display: flex; flex-direction: column; }
+
+        .center-vertical { justify-content: center; } 
+        .spread-vertical { justify-content: space-between; } 
+        
+        .subject-block:last-child { border-right: none; }
+        .subject-header-row { background: var(--omr-color); color: white; font-size: 12px; font-weight: bold; text-align: center; padding: 4px 0; margin-bottom: 8px; border-top: 1px solid var(--omr-color); border-bottom: 1px solid var(--omr-color); -webkit-print-color-adjust: exact !important; }
+        
+        .question-row { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            margin-bottom: 1px; 
+            font-size: 11px; 
+            border-bottom: 1px dotted var(--omr-light); 
+            padding-right: 2px;
+        }
+        
+        .zebra { background-color: var(--omr-super-light); border-radius: 2px; }
+        
+        .bubble-column .bubble { position: relative; z-index: 1; }
+        .bubble-column .bubble:nth-of-type(even)::before {
+            content: ""; position: absolute; left: -2px; right: -2px; top: -1px; bottom: -1px;
+            background-color: var(--omr-super-light); z-index: -1; 
+        }
+
+        .q-num { 
+            width: 20px; font-weight: bold; text-align: right; 
+            padding-right: 4px; font-size: 10px; color: var(--omr-color); flex-shrink: 0;
+        }
+        
+        .bubble { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--omr-color); display: inline-flex; justify-content: center; align-items: center; font-size: 8px; font-weight: bold; color: var(--omr-color); }
+
+        .compact .bubble { width: 12px; height: 12px; font-size: 7px; }
+        .compact .question-row { font-size: 9px; }
+        .compact .q-num { width: 16px; font-size: 8px; }
+        .compact .subject-block { padding-right: 5px; }
+        .compact .subject-header-row { font-size: 10px; padding: 2px 0; }
+
+        .footer-section { 
+            margin-top: auto; display: flex; justify-content: space-between; padding-top: 20px; 
+        }
+        
+        .sig-box { 
+            border-top: 1px solid var(--omr-color); width: 200px; text-align: center; 
+            font-size: 11px; padding-top: 8px; font-family: 'Noto Serif Bengali', serif; color: var(--omr-color); 
+        }
+        
+        .hidden { display: none !important; }
+
+        @media screen and (max-width: 1100px) {
+            body { flex-direction: column; align-items: center; }
+            .controls { width: 100%; position: static; max-height: none; margin-bottom: 20px; }
+            .sheet-wrapper { width: 100%; height: auto; display: block; overflow-x: auto; }
+            .sheet-container { min-width: 210mm; margin: 0 auto; transform-origin: top left; }
+        }
+
+        @media print {
+            body { background: white; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            .controls { display: none; }
+            .sheet-wrapper { height: auto; overflow: visible; display: block; }
+            .sheet-container { box-shadow: none; margin: 0; width: 100%; height: 100%; border: none; min-width: 0; transform: none !important; }
+            @page { size: A4; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h2>OMR Settings</h2>
+        
+        <div class="zoom-controls">
+            <button class="btn-zoom" onclick="changeZoom(-0.1)">- Zoom Out</button>
+            <button class="btn-zoom" onclick="changeZoom(0.1)">+ Zoom In</button>
+        </div>
+
+        <div class="manager-box">
+            <label style="color:#1565c0;">Layout Library</label>
+            <div class="input-row">
+                <input type="text" id="layoutNameInput" placeholder="Save as...">
+                <button class="btn-save" onclick="saveLayout()">Save</button>
+            </div>
+            <div class="layout-controls">
+                <select id="savedLayoutSelect" onchange="loadSelectedLayout()"></select>
+                <button class="btn-del" onclick="deleteLayout()">✕</button>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Print Colors (OMR Only)</label>
+            <div class="color-palette" id="colorPalette">
+                <div class="color-circle active" style="background:#d32f2f" onclick="applyColor('#d32f2f', this)"></div>
+                <div class="color-circle" style="background:#1976d2" onclick="applyColor('#1976d2', this)"></div>
+                <div class="color-circle" style="background:#388e3c" onclick="applyColor('#388e3c', this)"></div>
+                <div class="color-circle" style="background:#000000" onclick="applyColor('#000000', this)"></div>
+                <div class="color-circle" style="background:#800000" onclick="applyColor('#800000', this)"></div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Bubble Labels</label>
+            <select id="bubbleLabelSelect" onchange="generateOMR()">
+                <option value="en">English (A, B, C, D)</option>
+                <option value="bn">Bengali (ক, খ, গ, ঘ)</option>
+            </select>
+        </div>
+
+        <div class="form-group"><label>Upload Logo</label><input type="file" id="logoInput" accept="image/*" onchange="previewLogo()"></div>
+        <div class="form-group"><label>Exam Title</label><input type="text" id="examTitle" value="Annual Examination 2024" oninput="generateOMR()"></div>
+
+        <div class="form-group">
+            <label>Subtitle</label>
+            <div class="editor-container">
+                <div class="editor-toolbar">
+                    <button onclick="formatEditor('subtitleEditor', 'bold')">B</button>
+                    <button onclick="formatEditor('subtitleEditor', 'italic')">I</button>
+                </div>
+                <div id="subtitleEditor" class="editor-content" contenteditable="true" oninput="updateSubtitle()">
+                    <b>Subjects:</b> Bangla, English<br><b>Time:</b> 2 Hours
+                </div>
+            </div>
+        </div>
+
+        <div class="manager-box">
+            <label>Student Information</label>
+            <div class="input-row">
+                <input type="text" id="newInfoField" placeholder="Label">
+                <button class="btn-add" onclick="addInfoField()">+</button>
+            </div>
+            <ul class="item-list" id="infoListUI"></ul>
+        </div>
+
+        <div class="form-group">
+            <label>Instructions</label>
+            <div class="editor-container">
+                <div class="editor-toolbar">
+                    <button onclick="formatEditor('instructionsEditor', 'bold')">B</button>
+                    <button onclick="formatEditor('instructionsEditor', 'insertUnorderedList')">•</button>
+                </div>
+                <div id="instructionsEditor" class="editor-content" contenteditable="true" oninput="updateInstructions()">
+                    ১. বৃত্তাকার ঘরগুলো কালো বলপয়েন্ট কলম দ্বারা ভরাট কর।<br>
+                    ২. উত্তরপত্রে কোনো অবাঞ্ছিত দাগ দেওয়া যাবে না।
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Identification Blocks</label>
+            <div class="id-toggle-container">
+                <div class="id-toggle active" id="toggle_Roll" onclick="toggleID('Roll')">Roll</div>
+                <div class="id-toggle active" id="toggle_Reg" onclick="toggleID('Reg')">Registration</div>
+                <div class="id-toggle active" id="toggle_Mobile" onclick="toggleID('Mobile')">Mobile</div>
+                <div class="id-toggle active" id="toggle_SubCode" onclick="toggleID('SubCode')">Subject Code</div>
+                <div class="id-toggle active" id="toggle_Set" onclick="toggleID('Set')">Set Code</div>
+                <div class="id-toggle active" id="toggle_Group" onclick="toggleID('Group')">Group</div>
+            </div>
+            <label style="font-size: 11px; margin-top:5px; color:#555;">Group Labels (comma separated):</label>
+            <input type="text" id="groupLabelInput" value="S,H,B" oninput="generateOMR()" placeholder="e.g. A,B,C or S,H,B">
+        </div>
+
+        <div class="manager-box">
+            <label>Subject Manager</label>
+            <div class="input-row">
+                <input type="text" id="newSubName" placeholder="Name (e.g. Physics)">
+                <input type="number" id="newSubCount" placeholder="Qs" style="width: 50px" value="20">
+                <input type="number" id="newSubCols" placeholder="Col" style="width: 40px" value="1" min="1" max="6">
+                <button class="btn-add" onclick="addSubject()">+</button>
+            </div>
+            <ul class="item-list" id="subjectListUI"></ul>
+        </div>
+
+        <button id="printBtn" class="main-btn" onclick="window.print()">Print OMR Sheet</button>
+    </div>
+
+    <div class="sheet-wrapper">
+        <div class="sheet-container" id="omrSheet">
+            <div class="omr-anchor scan-bar-top"></div><div class="omr-anchor scan-bar-bottom"></div>
+            <div class="omr-anchor scan-bar-left"></div><div class="omr-anchor scan-bar-right"></div>
+            <div class="corner-sq c-tl"></div><div class="corner-sq c-tr"></div><div class="corner-sq c-bl"></div><div class="corner-sq c-br"></div>
+
+            <div class="omr-header">
+                <div class="logo-area" id="dispLogo"></div>
+                <div class="header-text">
+                    <h1 id="dispTitle">Annual Examination 2024</h1>
+                    <div id="dispSubtitle" class="subtitle-area"></div>
+                    <h3>OMR ANSWER SHEET</h3>
+                </div>
+                <div class="total-marks-box">
+                    <div class="tm-label">প্রাপ্ত নম্বর (Marks)</div>
+                    <div class="tm-score-area"></div>
+                </div>
+            </div>
+
+            <div id="studentInfoContainer" class="student-info-grid"></div>
+
+            <div class="middle-section">
+                <div class="instructions-box">
+                    <div class="instr-header">নির্দেশাবলী (Instructions)</div>
+                    <div id="dispInstr"></div>
+                </div>
+                <div class="identification-section">
+                    <div class="id-block" id="rollBlock"><div class="id-title">রোল (Roll)</div><div class="bubble-grid-col" id="rollGrid"></div></div>
+                    <div class="id-block" id="regBlock"><div class="id-title">রেজি (Reg)</div><div class="bubble-grid-col" id="regGrid"></div></div>
+                    
+                    <div class="id-block hidden" id="mobileBlock">
+                        <div class="id-title">Mobile No</div>
+                        <div class="mobile-container">
+                            <div class="mobile-prefix">01</div>
+                            <div class="bubble-grid-col" id="mobileGrid"></div>
+                        </div>
+                    </div>
+
+                    <div class="id-block" id="subCodeBlock"><div class="id-title">বিষয় (Code)</div><div class="bubble-grid-col" id="subCodeGrid"></div></div>
+                    <div class="id-stack-col">
+                        <div class="id-block" id="setBlock"><div class="id-title">সেট (Set)</div><div class="bubble-grid-col" id="setGrid"></div></div>
+                        <div class="id-block" id="groupBlock"><div class="id-title">Group</div><div class="bubble-grid-col" id="groupGrid"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="questions-container" id="questionBody"></div>
+
+            <div class="footer-section">
+                <div class="sig-box">স্বাক্ষর (পরীক্ষার্থী)</div>
+                <div class="sig-box">স্বাক্ষর (কক্ষ পরিদর্শক)</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let subjects = [{ name: "Bangla", count: 10, cols: 1 }, { name: "English", count: 20, cols: 2 }];
+        let infoFields = ["Student Name", "Father's Name"];
+        let idStates = { Roll: true, Reg: true, Mobile: true, SubCode: true, Set: true, Group: true };
+        let currentLogoData = localStorage.getItem('omr_active_logo') || "";
+        let currentColor = "#d32f2f";
+        let editingSubjectIndex = -1;
+        let editingInfoIndex = -1;
+        let zoomLevel = 1;
+
+        function changeZoom(delta) {
+            zoomLevel += delta;
+            if (zoomLevel < 0.5) zoomLevel = 0.5;
+            if (zoomLevel > 1.5) zoomLevel = 1.5;
+            document.getElementById('omrSheet').style.transform = `scale(${zoomLevel})`;
+        }
+
+        function applyColor(hex, el) {
+            currentColor = hex;
+            document.querySelectorAll('.color-circle').forEach(c => c.classList.remove('active'));
+            if(el) el.classList.add('active');
+            document.documentElement.style.setProperty('--omr-color', hex);
+            const r = parseInt(hex.slice(1,3), 16), g = parseInt(hex.slice(3,5), 16), b = parseInt(hex.slice(5,7), 16);
+            document.documentElement.style.setProperty('--omr-light', `rgba(${r},${g},${b},0.2)`);
+            document.documentElement.style.setProperty('--omr-super-light', `rgba(${r},${g},${b},0.07)`);
+            if(currentLogoData) processLogoColor(currentLogoData);
+            autoSaveState();
+        }
+
+        function processLogoColor(dataUrl) {
+            const r_t = parseInt(currentColor.slice(1,3), 16), g_t = parseInt(currentColor.slice(3,5), 16), b_t = parseInt(currentColor.slice(5,7), 16);
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                canvas.width = img.width; canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                const imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+                const data = imgData.data;
+                for(let i=0; i<data.length; i+=4) {
+                    const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
+                    const isWhite = (r > 230 && g > 230 && b > 230);
+                    if(isWhite) { data[i+3] = 0; } else if (a > 0) {
+                        data[i] = r_t; data[i+1] = g_t; data[i+2] = b_t; data[i+3] = 255; 
+                    }
+                }
+                ctx.putImageData(imgData,0,0);
+                document.getElementById('dispLogo').innerHTML = `<img src="${canvas.toDataURL()}">`;
+            };
+            img.src = dataUrl;
+        }
+
+        function previewLogo() {
+            const file = document.getElementById('logoInput').files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => { currentLogoData = e.target.result; localStorage.setItem('omr_active_logo', currentLogoData); processLogoColor(currentLogoData); };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function saveLayout() {
+            const name = document.getElementById('layoutNameInput').value.trim();
+            if (!name) return alert("Enter a layout name");
+            let layouts = JSON.parse(localStorage.getItem('omr_layouts') || '[]');
+            const data = { currentColor, logo: currentLogoData, bubbleLabels: document.getElementById('bubbleLabelSelect').value, groupLabels: document.getElementById('groupLabelInput').value, title: document.getElementById('examTitle').value, subtitle: document.getElementById('subtitleEditor').innerHTML, instructions: document.getElementById('instructionsEditor').innerHTML, idStates: JSON.parse(JSON.stringify(idStates)), subjects: JSON.parse(JSON.stringify(subjects)), infoFields: JSON.parse(JSON.stringify(infoFields)) };
+            const idx = layouts.findIndex(l => l.name === name);
+            if (idx >= 0) layouts[idx].data = data; else layouts.push({ name, data });
+            localStorage.setItem('omr_layouts', JSON.stringify(layouts));
+            updateLayoutDropdown();
+            document.getElementById('savedLayoutSelect').value = layouts.findIndex(l => l.name === name);
+            alert("Layout Saved!");
+        }
+
+        function loadSelectedLayout() {
+            const idx = document.getElementById('savedLayoutSelect').value;
+            if (idx === "") return;
+            const layouts = JSON.parse(localStorage.getItem('omr_layouts') || '[]');
+            if (!layouts[idx]) return;
+            const d = layouts[idx].data;
+            document.getElementById('layoutNameInput').value = layouts[idx].name;
+            applyColor(d.currentColor || "#d32f2f");
+            document.getElementById('examTitle').value = d.title || "";
+            document.getElementById('subtitleEditor').innerHTML = d.subtitle || "";
+            document.getElementById('instructionsEditor').innerHTML = d.instructions || "";
+            document.getElementById('groupLabelInput').value = d.groupLabels || "S,H,B"; 
+            document.getElementById('bubbleLabelSelect').value = d.bubbleLabels || "en"; 
+            currentLogoData = d.logo || "";
+            localStorage.setItem('omr_active_logo', currentLogoData);
+            if (currentLogoData) processLogoColor(currentLogoData); else { document.getElementById('dispLogo').innerHTML = ""; document.getElementById('logoInput').value = ""; }
+            
+            const defaultStates = { Roll: true, Reg: true, Mobile: true, SubCode: true, Set: true, Group: true };
+            idStates = { ...defaultStates, ...(d.idStates || {}) };
+            
+            subjects = d.subjects ? JSON.parse(JSON.stringify(d.subjects)) : [];
+            infoFields = d.infoFields ? JSON.parse(JSON.stringify(d.infoFields)) : [];
+            editingSubjectIndex = -1; editingInfoIndex = -1;
+            Object.keys(idStates).forEach(k => { const el = document.getElementById(`toggle_${k}`); if(el) { if(idStates[k]) el.classList.add('active'); else el.classList.remove('active'); } });
+            renderSubjectList(); renderInfoList(); generateOMR();
+        }
+
+        function deleteLayout() {
+            const idx = document.getElementById('savedLayoutSelect').value;
+            if (idx === "") return;
+            let layouts = JSON.parse(localStorage.getItem('omr_layouts') || '[]');
+            layouts.splice(idx, 1);
+            localStorage.setItem('omr_layouts', JSON.stringify(layouts));
+            updateLayoutDropdown();
+            document.getElementById('layoutNameInput').value = ""; 
+        }
+
+        function updateLayoutDropdown() {
+            const sel = document.getElementById('savedLayoutSelect');
+            const currentVal = sel.value;
+            const layouts = JSON.parse(localStorage.getItem('omr_layouts') || '[]');
+            sel.innerHTML = '<option value="">-- Saved Layouts --</option>';
+            layouts.forEach((l, i) => sel.innerHTML += `<option value="${i}">${l.name}</option>`);
+            if(currentVal && layouts[currentVal]) sel.value = currentVal;
+        }
+
+        function toggleID(key) { idStates[key] = !idStates[key]; document.getElementById(`toggle_${key}`).classList.toggle('active'); generateOMR(); }
+        function formatEditor(id, cmd) { document.getElementById(id).focus(); document.execCommand(cmd, false, null); generateOMR(); }
+        function updateSubtitle() { document.getElementById('dispSubtitle').innerHTML = document.getElementById('subtitleEditor').innerHTML; autoSaveState(); }
+        function updateInstructions() { document.getElementById('dispInstr').innerHTML = document.getElementById('instructionsEditor').innerHTML; autoSaveState(); }
+
+        function generateOMR() {
+            document.getElementById('dispTitle').innerText = document.getElementById('examTitle').value;
+            document.getElementById('dispSubtitle').innerHTML = document.getElementById('subtitleEditor').innerHTML;
+            document.getElementById('dispInstr').innerHTML = document.getElementById('instructionsEditor').innerHTML;
+            
+            const ic = document.getElementById('studentInfoContainer'); ic.innerHTML = '';
+            infoFields.forEach(f => ic.innerHTML += `<div class="info-field"><span class="info-label">${f}:</span><div class="info-line"></div></div>`);
+
+            const createGrid = (id, cols) => {
+                const d = document.getElementById(id); if(!d) return; d.innerHTML = '';
+                for(let c=0; c<cols; c++) {
+                    let h = `<div class="bubble-column"><div class="box-input"></div>`;
+                    for(let n=0; n<=9; n++) h += `<div class="bubble">${n}</div>`;
+                    h += `</div>`;
+                    d.innerHTML += h;
+                }
+            };
+
+            const blocks = { 
+                Roll: { id: 'rollBlock', grid: 'rollGrid', cols: 6 }, 
+                Reg: { id: 'regBlock', grid: 'regGrid', cols: 10 },
+                Mobile: { id: 'mobileBlock', grid: 'mobileGrid', cols: 9 }, 
+                SubCode: { id: 'subCodeBlock', grid: 'subCodeGrid', cols: 3 }
+            };
+
+            Object.keys(blocks).forEach(key => {
+                const b = blocks[key]; const el = document.getElementById(b.id);
+                if(idStates[key]) { el.classList.remove('hidden'); createGrid(b.grid, b.cols); } else { el.classList.add('hidden'); }
+            });
+
+            const setBlock = document.getElementById('setBlock');
+            if(idStates.Set) { setBlock.classList.remove('hidden'); const d = document.getElementById('setGrid'); d.innerHTML = '<div class="bubble-column"><div class="box-input"></div>' + [1,2,3,4].map(n => `<div class="bubble">${n}</div>`).join('') + '</div>'; } else { setBlock.classList.add('hidden'); }
+
+            const groupBlock = document.getElementById('groupBlock');
+            if(idStates.Group) {
+                groupBlock.classList.remove('hidden'); const d = document.getElementById('groupGrid');
+                const rawLabels = document.getElementById('groupLabelInput').value; const labels = rawLabels.split(',').map(s => s.trim()).filter(s => s !== "");
+                let html = '<div class="bubble-column"><div class="box-input"></div>';
+                labels.forEach(lbl => { html += `<div class="bubble">${lbl.substring(0,2)}</div>`; });
+                html += '</div>'; d.innerHTML = html;
+            } else { groupBlock.classList.add('hidden'); }
+
+            const qc = document.getElementById('questionBody'); qc.innerHTML = '';
+            let qN = 1;
+            let totalCols = 0; subjects.forEach(s => totalCols += parseInt(s.cols));
+            if (totalCols > 5) qc.classList.add('compact'); else qc.classList.remove('compact');
+            const colGap = (totalCols > 5) ? '5px' : '15px';
+            const bubbleLabels = (document.getElementById('bubbleLabelSelect').value === 'bn') ? ['ক','খ','গ','ঘ'] : ['A','B','C','D'];
+
+            subjects.forEach(s => {
+                const sb = document.createElement('div'); sb.className = 'subject-block';
+                const widthPercent = Math.min(s.cols * 20, 100); 
+                sb.style.flex = `0 1 ${widthPercent}%`;
+                sb.style.maxWidth = `${widthPercent}%`;
+
+                // --- HEADER ---
+                let html = `<div class="subject-header-row">${s.name}</div>`;
+                
+                // --- BODY: FLEX ROW FOR COLUMNS ---
+                html += `<div style="display:flex; flex-direction:row; gap:${colGap}; width:100%;">`;
+
+                const totalQs = parseInt(s.count);
+                const cols = parseInt(s.cols);
+                const qsPerCol = Math.ceil(totalQs / cols);
+
+                for(let c = 0; c < cols; c++) {
+                    // --- INDIVIDUAL COLUMN ---
+                    html += `<div style="flex:1; display:flex; flex-direction:column;">`;
+                    
+                    const startIdx = c * qsPerCol;
+                    // Ensure we don't try to generate more questions than exist
+                    const limit = Math.min((c + 1) * qsPerCol, totalQs);
+                    
+                    for(let i = startIdx; i < limit; i++) {
+                        // Zebra striping based on index within this specific column
+                        const rowIndex = i - startIdx;
+                        const extraClass = (rowIndex % 2 !== 0) ? ' zebra' : '';
+                        
+                        const bHtml = bubbleLabels.map(l => `<div class="bubble">${l}</div>`).join('');
+                        
+                        html += `<div class="question-row${extraClass}">
+                                    <div class="q-num">${qN.toString().padStart(2,'0')}</div>
+                                    ${bHtml}
+                                 </div>`;
+                        qN++; // Increment global question number
+                    }
+                    html += `</div>`; // End column div
+                }
+                
+                html += `</div>`; // End main flex container
+                sb.innerHTML = html;
+                qc.appendChild(sb);
+            });
+            autoSaveState();
+        }
+
+        function addSubject() {
+            const name = document.getElementById('newSubName').value; const count = parseInt(document.getElementById('newSubCount').value); const cols = parseInt(document.getElementById('newSubCols').value);
+            if(name && count > 0 && cols > 0) {
+                if (editingSubjectIndex > -1) { subjects[editingSubjectIndex] = { name, count, cols }; editingSubjectIndex = -1; } else { subjects.push({ name, count, cols }); }
+                document.getElementById('newSubName').value = ''; document.getElementById('newSubCount').value = '20'; document.getElementById('newSubCols').value = '1';
+                renderSubjectList(); generateOMR();
+            }
+        }
+        function editSubject(i) { const s = subjects[i]; document.getElementById('newSubName').value = s.name; document.getElementById('newSubCount').value = s.count; document.getElementById('newSubCols').value = s.cols; editingSubjectIndex = i; }
+        function removeSubject(i) { subjects.splice(i, 1); editingSubjectIndex = -1; document.getElementById('newSubName').value = ''; renderSubjectList(); generateOMR(); }
+        function moveSubjectUp(i) { if (i > 0) { [subjects[i], subjects[i - 1]] = [subjects[i - 1], subjects[i]]; renderSubjectList(); generateOMR(); } }
+        function moveSubjectDown(i) { if (i < subjects.length - 1) { [subjects[i], subjects[i + 1]] = [subjects[i + 1], subjects[i]]; renderSubjectList(); generateOMR(); } }
+        function renderSubjectList() {
+            const l = document.getElementById('subjectListUI'); l.innerHTML = '';
+            subjects.forEach((s, i) => {
+                const up = (i === 0) ? 'visibility:hidden' : ''; const down = (i === subjects.length - 1) ? 'visibility:hidden' : '';
+                l.innerHTML += `<li><span>${s.name} (${s.count} Qs, ${s.cols} Col)</span><div class="btn-group"><span class="btn-move" style="${up}" onclick="moveSubjectUp(${i})">↑</span><span class="btn-move" style="${down}" onclick="moveSubjectDown(${i})">↓</span><span class="btn-edit" onclick="editSubject(${i})">Edit</span><span class="btn-remove" onclick="removeSubject(${i})">Remove</span></div></li>`;
+            });
+        }
+
+        function addInfoField() { const v = document.getElementById('newInfoField').value; if(v){ if (editingInfoIndex > -1) { infoFields[editingInfoIndex] = v; editingInfoIndex = -1; } else { infoFields.push(v); } document.getElementById('newInfoField').value=''; renderInfoList(); generateOMR(); } }
+        function editInfoField(i) { document.getElementById('newInfoField').value = infoFields[i]; editingInfoIndex = i; }
+        function removeInfoField(i) { infoFields.splice(i,1); editingInfoIndex = -1; document.getElementById('newInfoField').value = ''; renderInfoList(); generateOMR(); }
+        function renderInfoList() { const l = document.getElementById('infoListUI'); l.innerHTML = ''; infoFields.forEach((x,i)=>l.innerHTML += `<li><span>${x}</span><div class="btn-group"><span class="btn-edit" onclick="editInfoField(${i})">Edit</span><span class="btn-remove" onclick="removeInfoField(${i})">Remove</span></div></li>`); }
+        
+        function autoSaveState() { const state = { currentColor, title: document.getElementById('examTitle').value, subtitle: document.getElementById('subtitleEditor').innerHTML, instructions: document.getElementById('instructionsEditor').innerHTML, idStates, subjects, infoFields, bubbleLabels: document.getElementById('bubbleLabelSelect').value }; localStorage.setItem('omr_autosave', JSON.stringify(state)); }
+        function restoreAutoSave() { 
+            const s = localStorage.getItem('omr_autosave'); 
+            if (s) { 
+                const d = JSON.parse(s); 
+                currentColor = d.currentColor || "#d32f2f"; 
+                applyColor(currentColor); 
+                document.getElementById('examTitle').value = d.title; 
+                document.getElementById('subtitleEditor').innerHTML = d.subtitle; 
+                document.getElementById('instructionsEditor').innerHTML = d.instructions; 
+                const defaultStates = { Roll: true, Reg: true, Mobile: true, SubCode: true, Set: true, Group: true };
+                idStates = { ...defaultStates, ...(d.idStates || {}) };
+                subjects = d.subjects || subjects; 
+                infoFields = d.infoFields || infoFields; 
+            } 
+        }
+
+        window.onload = () => { restoreAutoSave(); updateLayoutDropdown(); renderInfoList(); renderSubjectList(); generateOMR(); };
+    </script>
+</body>
+</html>
